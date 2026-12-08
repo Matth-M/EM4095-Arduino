@@ -2,7 +2,9 @@
 #include "EM4095Reader.h"
 #include "Arduino.h"
 #include "util.h"
+#include <cstring>
 #include <stdio.h>
+#include <string.h>
 
 void EM4095Reader::begin(int enShdPin, int dmodPin, int clkPin) {
   _dmodPin = dmodPin;
@@ -172,9 +174,25 @@ void EM4095Reader::parseTag(tag_t *tag, char buf[], size_t len) {
   // The id field is 38-bits so we need to do some additional processing to it.
   uint32_t idMsd = tag->id / 1000000000;
   uint32_t idLsd = tag->id % 1000000000;
-  uint32_t data = tag->data[0] << 16 | tag->data[1] << 8 | tag->data[2];
 
-  // This is the format that pet microchip lookup websites expect.
-  snprintf(buf, len, "country: %03u\tid: %03u%09u\tdata: %u",
-           (uint16_t)tag->country, idMsd, idLsd, data);
+  // Check if it's an animal identification tag
+  char animal_id[4];
+  if (tag->flags & APPLICATION) {
+    std::strncpy(animal_id, "YES", 4);
+  } else {
+    std::strncpy(animal_id, "NO", 4);
+  }
+
+  // Check if tag contains data
+  if (tag->flags & DATA) {
+    uint32_t data = tag->data[0] << 16 | tag->data[1] << 8 | tag->data[2];
+    // This is the format that pet microchip lookup websites expect.
+    snprintf(buf, len, "country: %03u\tid: %03u%09u\tanimal tag: %s\tdata: %u",
+             (uint16_t)tag->country, idMsd, idLsd, animal_id, data);
+    return;
+  } else {
+    snprintf(buf, len, "country: %03u\tid: %03u%09u\tanimal tag: %s",
+             (uint16_t)tag->country, idMsd, idLsd, animal_id);
+    return;
+  }
 }
